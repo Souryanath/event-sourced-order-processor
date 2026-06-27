@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event-Sourced Order Processor — Dashboard</title>
+    <meta name="description" content="Real-time monitoring dashboard for the Event-Sourced Order Processor microservices ecosystem.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ─────────────────────────────────────────── */
+        /* Design System                               */
+        /* ─────────────────────────────────────────── */
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: rgba(255, 255, 255, 0.03);
+            --bg-card-hover: rgba(255, 255, 255, 0.06);
+            --bg-glass: rgba(255, 255, 255, 0.05);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(139, 92, 246, 0.3);
+
+            --text-primary: #f0f0f5;
+            --text-secondary: #8b8b9e;
+            --text-muted: #5a5a6e;
+
+            --accent-purple: #8b5cf6;
+            --accent-purple-glow: rgba(139, 92, 246, 0.15);
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-green-glow: rgba(16, 185, 129, 0.15);
+            --accent-amber: #f59e0b;
+            --accent-amber-glow: rgba(245, 158, 11, 0.15);
+            --accent-red: #ef4444;
+            --accent-red-glow: rgba(239, 68, 68, 0.15);
+            --accent-orange: #f97316;
+
+            --gradient-hero: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 50%, #06b6d4 100%);
+            --gradient-card: linear-gradient(135deg, rgba(139, 92, 246, 0.08) 0%, rgba(59, 130, 246, 0.05) 100%);
+            --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-danger: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+            --shadow-glow-purple: 0 0 30px rgba(139, 92, 246, 0.15);
+            --shadow-glow-green: 0 0 20px rgba(16, 185, 129, 0.15);
+
+            --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Reset & Base                                */
+        /* ─────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 20% 50%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
+                        radial-gradient(ellipse at 80% 20%, rgba(59, 130, 246, 0.04) 0%, transparent 50%),
+                        radial-gradient(ellipse at 50% 80%, rgba(6, 182, 212, 0.03) 0%, transparent 50%);
+            animation: bgShift 20s ease-in-out infinite alternate;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        @keyframes bgShift {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(-5%, -5%) rotate(3deg); }
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Layout                                      */
+        /* ─────────────────────────────────────────── */
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px 32px 64px;
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Header                                      */
+        /* ─────────────────────────────────────────── */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0 40px;
+            border-bottom: 1px solid var(--border-glass);
+            margin-bottom: 40px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            background: var(--gradient-hero);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: var(--shadow-glow-purple);
+            animation: logoPulse 3s ease-in-out infinite;
+        }
+
+        @keyframes logoPulse {
+            0%, 100% { box-shadow: var(--shadow-glow-purple); }
+            50% { box-shadow: 0 0 40px rgba(139, 92, 246, 0.3); }
+        }
+
+        .header-title {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: var(--gradient-hero);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-beacon {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            border-radius: 100px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .beacon-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+            animation: beaconPulse 2s ease-in-out infinite;
+        }
+
+        .beacon-dot.offline {
+            background: var(--accent-red);
+            box-shadow: 0 0 8px var(--accent-red);
+        }
+
+        @keyframes beaconPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.85); }
+        }
+
+        .refresh-btn {
+            padding: 8px 16px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            border-radius: 100px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all var(--transition-base);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .refresh-btn:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+            border-color: var(--accent-purple);
+        }
+
+        .refresh-btn .icon { transition: transform var(--transition-base); }
+        .refresh-btn:hover .icon { transform: rotate(180deg); }
+
+        /* ─────────────────────────────────────────── */
+        /* Service Status Bar                          */
+        /* ─────────────────────────────────────────── */
+        .services-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .service-chip {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            transition: all var(--transition-base);
+        }
+
+        .service-chip:hover {
+            background: var(--bg-card-hover);
+            border-color: rgba(255, 255, 255, 0.12);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .service-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .service-icon.order { background: rgba(139, 92, 246, 0.12); }
+        .service-icon.inventory { background: rgba(6, 182, 212, 0.12); }
+        .service-icon.payment { background: rgba(245, 158, 11, 0.12); }
+        .service-icon.broker { background: rgba(249, 115, 22, 0.12); }
+
+        .service-info { flex: 1; min-width: 0; }
+
+        .service-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .service-port {
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .service-status {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 100px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .service-status.online {
+            background: var(--accent-green-glow);
+            color: var(--accent-green);
+        }
+
+        .service-status.offline {
+            background: var(--accent-red-glow);
+            color: var(--accent-red);
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Main Grid                                   */
+        /* ─────────────────────────────────────────── */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Glass Card                                  */
+        /* ─────────────────────────────────────────── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            transition: all var(--transition-base);
+        }
+
+        .card:hover {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 24px 16px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 100px;
+            background: var(--accent-purple-glow);
+            color: var(--accent-purple);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .card-body { padding: 0 24px 24px; }
+
+        /* ─────────────────────────────────────────── */
+        /* Order Form                                  */
+        /* ─────────────────────────────────────────── */
+        .order-form { display: flex; flex-direction: column; gap: 16px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+        .form-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .form-input, .form-select {
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            transition: all var(--transition-base);
+            outline: none;
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 0 3px var(--accent-purple-glow);
+        }
+
+        .form-input::placeholder { color: var(--text-muted); }
+
+        .form-select {
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238b8b9e'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+        }
+
+        .form-select option { background: var(--bg-secondary); color: var(--text-primary); }
+
+        .quantity-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .submit-btn {
+            padding: 14px 24px;
+            background: var(--gradient-hero);
+            border: none;
+            border-radius: var(--radius-sm);
+            color: white;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition-base);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .submit-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity var(--transition-base);
+        }
+
+        .submit-btn:hover::before { opacity: 1; }
+        .submit-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-glow-purple); }
+        .submit-btn:active { transform: translateY(0); }
+
+        .submit-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .submit-btn .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Alert toast */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            padding: 14px 20px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow-lg);
+            animation: toastIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(16px);
+            min-width: 300px;
+        }
+
+        .toast.success {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-green);
+        }
+
+        .toast.error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--accent-red);
+        }
+
+        .toast.info {
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            color: var(--accent-blue);
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(40px) scale(0.95); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        .toast-exit {
+            animation: toastOut 0.3s ease-in forwards;
+        }
+
+        @keyframes toastOut {
+            to { opacity: 0; transform: translateX(40px) scale(0.95); }
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Event Flow Visualization                    */
+        /* ─────────────────────────────────────────── */
+        .event-flow { padding: 20px 24px 24px; }
+
+        .flow-pipeline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 24px 0;
+            position: relative;
+        }
+
+        .flow-pipeline::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 60px;
+            right: 60px;
+            height: 2px;
+            background: var(--border-glass);
+            transform: translateY(-50%);
+        }
+
+        .flow-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .flow-node-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border-glass);
+            transition: all var(--transition-slow);
+        }
+
+        .flow-node.active .flow-node-icon {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 20px var(--accent-purple-glow);
+            animation: nodeActive 1.5s ease-in-out infinite;
+        }
+
+        .flow-node.completed .flow-node-icon {
+            border-color: var(--accent-green);
+            background: var(--accent-green-glow);
+        }
+
+        .flow-node.failed .flow-node-icon {
+            border-color: var(--accent-red);
+            background: var(--accent-red-glow);
+        }
+
+        @keyframes nodeActive {
+            0%, 100% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.15); }
+            50% { box-shadow: 0 0 30px rgba(139, 92, 246, 0.35); }
+        }
+
+        .flow-node-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 80px;
+        }
+
+        .flow-arrow {
+            position: relative;
+            z-index: 1;
+            flex-shrink: 0;
+        }
+
+        .flow-arrow svg {
+            color: var(--text-muted);
+            transition: color var(--transition-base);
+        }
+
+        .flow-arrow.active svg { color: var(--accent-purple); }
+        .flow-arrow.completed svg { color: var(--accent-green); }
+
+        .flow-event-label {
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: -6px;
+        }
+
+        .flow-event-label.active { color: var(--accent-purple); }
+        .flow-event-label.completed { color: var(--accent-green); }
+
+        /* ─────────────────────────────────────────── */
+        /* Data Tables                                 */
+        /* ─────────────────────────────────────────── */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 24px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table thead th {
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 0 12px 12px;
+            border-bottom: 1px solid var(--border-glass);
+        }
+
+        .data-table tbody td {
+            padding: 12px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            vertical-align: middle;
+        }
+
+        .data-table tbody tr {
+            transition: background var(--transition-fast);
+        }
+
+        .data-table tbody tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .data-table tbody tr:last-child td { border-bottom: none; }
+
+        .data-table .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        /* Status badges */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .status-pill.pending {
+            background: var(--accent-amber-glow);
+            color: var(--accent-amber);
+        }
+
+        .status-pill.completed, .status-pill.success {
+            background: var(--accent-green-glow);
+            color: var(--accent-green);
+        }
+
+        .status-pill.failed, .status-pill.declined {
+            background: var(--accent-red-glow);
+            color: var(--accent-red);
+        }
+
+        .status-pill .dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Stock bar */
+        .stock-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stock-bar {
+            flex: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 100px;
+            overflow: hidden;
+        }
+
+        .stock-bar-fill {
+            height: 100%;
+            border-radius: 100px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            background: var(--gradient-hero);
+        }
+
+        .stock-bar-fill.low { background: var(--gradient-danger); }
+        .stock-bar-fill.medium { background: var(--gradient-warning); }
+
+        .stock-qty {
+            font-size: 13px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+            min-width: 24px;
+            text-align: right;
+        }
+
+        /* Empty state */
+        .empty-state {
+            padding: 32px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .empty-state .icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        /* Row animation */
+        .row-enter {
+            animation: rowSlideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes rowSlideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ─────────────────────────────────────────── */
+        /* Responsive                                  */
+        /* ─────────────────────────────────────────── */
+        @media (max-width: 1200px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .bottom-grid { grid-template-columns: 1fr; }
+            .services-bar { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .app { padding: 16px; }
+            .header { flex-direction: column; align-items: flex-start; gap: 16px; }
+            .services-bar { grid-template-columns: 1fr; }
+            .flow-pipeline { flex-wrap: wrap; justify-content: center; gap: 16px; }
+            .flow-pipeline::before { display: none; }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-glass); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.15); }
+    </style>
+</head>
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">⚡</div>
+                <div>
+                    <h1 class="header-title">Event-Sourced Order Processor</h1>
+                    <p class="header-subtitle">Microservices Dashboard — Real-time Monitoring</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-beacon" id="systemStatus">
+                    <span class="beacon-dot" id="beaconDot"></span>
+                    <span id="statusText">Checking...</span>
+                </div>
+                <button class="refresh-btn" onclick="refreshAll()" id="refreshBtn">
+                    <span class="icon">↻</span> Refresh
+                </button>
+            </div>
+        </header>
+
+        <!-- Service Status Bar -->
+        <section class="services-bar" id="servicesBar">
+            <div class="service-chip">
+                <div class="service-icon order">📦</div>
+                <div class="service-info">
+                    <div class="service-name">Order Service</div>
+                    <div class="service-port">:8001</div>
+                </div>
+                <span class="service-status" id="orderStatus">...</span>
+            </div>
+            <div class="service-chip">
+                <div class="service-icon inventory">📋</div>
+                <div class="service-info">
+                    <div class="service-name">Inventory Service</div>
+                    <div class="service-port">:8002</div>
+                </div>
+                <span class="service-status" id="inventoryStatus">...</span>
+            </div>
+            <div class="service-chip">
+                <div class="service-icon payment">💳</div>
+                <div class="service-info">
+                    <div class="service-name">Payment Service</div>
+                    <div class="service-port">:8003</div>
+                </div>
+                <span class="service-status" id="paymentStatus">...</span>
+            </div>
+            <div class="service-chip">
+                <div class="service-icon broker">🐇</div>
+                <div class="service-info">
+                    <div class="service-name">RabbitMQ</div>
+                    <div class="service-port">:5672</div>
+                </div>
+                <a href="http://localhost:15672" target="_blank" style="text-decoration:none;">
+                    <span class="service-status online" style="cursor:pointer;">Dashboard ↗</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- Main Grid: Order Form + Event Flow -->
+        <section class="main-grid">
+            <!-- Order Form -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🛒 Place Order</h2>
+                </div>
+                <div class="card-body">
+                    <form class="order-form" id="orderForm" onsubmit="submitOrder(event)">
+                        <div class="form-group">
+                            <label class="form-label" for="userName">Customer Name</label>
+                            <input class="form-input" type="text" id="userName" name="user_name" 
+                                   placeholder="e.g. Alice (try 'Bob' for saga failure)" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="itemName">Product</label>
+                            <select class="form-select" id="itemName" name="item_name" required>
+                                <option value="">Select a product...</option>
+                                <option value="Laptop">💻 Laptop — ₹82,999</option>
+                                <option value="Phone">📱 Phone — ₹57,999</option>
+                                <option value="Headphones">🎧 Headphones — ₹12,499</option>
+                                <option value="Tablet">📱 Tablet — ₹37,499</option>
+                                <option value="Monitor">🖥️ Monitor — ₹28,999</option>
+                            </select>
+                        </div>
+                        <div class="quantity-row">
+                            <div class="form-group">
+                                <label class="form-label" for="quantity">Quantity</label>
+                                <input class="form-input" type="number" id="quantity" name="quantity" 
+                                       value="1" min="1" max="100" required>
+                            </div>
+                            <div class="form-group" style="justify-content:flex-end;">
+                                <button class="submit-btn" type="submit" id="submitBtn">
+                                    Place Order →
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    <div style="margin-top: 16px; padding: 12px 16px; background: rgba(139, 92, 246, 0.06); border-radius: var(--radius-sm); border: 1px solid rgba(139, 92, 246, 0.1);">
+                        <p style="font-size: 12px; color: var(--accent-purple); font-weight: 500;">💡 Saga Demo Tip</p>
+                        <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+                            Order as <strong style="color: var(--accent-red);">"Bob"</strong> to trigger a payment failure and watch the saga compensating transaction restore the stock.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Flow Visualization -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🔄 Event Flow Pipeline</h2>
+                    <span class="card-badge" id="flowStatus">IDLE</span>
+                </div>
+                <div class="event-flow">
+                    <div class="flow-pipeline" id="flowPipeline">
+                        <div class="flow-node" id="flowClient">
+                            <div class="flow-node-icon">🌐</div>
+                            <span class="flow-node-label">Client</span>
+                        </div>
+                        <div class="flow-arrow" id="arrow1">
+                            <svg width="32" height="16"><path d="M0 8 L24 8 M18 3 L24 8 L18 13" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            <div class="flow-event-label">POST</div>
+                        </div>
+                        <div class="flow-node" id="flowOrder">
+                            <div class="flow-node-icon">📦</div>
+                            <span class="flow-node-label">Order Service</span>
+                        </div>
+                        <div class="flow-arrow" id="arrow2">
+                            <svg width="32" height="16"><path d="M0 8 L24 8 M18 3 L24 8 L18 13" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            <div class="flow-event-label" id="arrow2Label">order.created</div>
+                        </div>
+                        <div class="flow-node" id="flowInventory">
+                            <div class="flow-node-icon">📋</div>
+                            <span class="flow-node-label">Inventory</span>
+                        </div>
+                        <div class="flow-arrow" id="arrow3">
+                            <svg width="32" height="16"><path d="M0 8 L24 8 M18 3 L24 8 L18 13" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            <div class="flow-event-label" id="arrow3Label">inventory.reserved</div>
+                        </div>
+                        <div class="flow-node" id="flowPayment">
+                            <div class="flow-node-icon">💳</div>
+                            <span class="flow-node-label">Payment</span>
+                        </div>
+                        <div class="flow-arrow" id="arrow4">
+                            <svg width="32" height="16"><path d="M0 8 L24 8 M18 3 L24 8 L18 13" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            <div class="flow-event-label" id="arrow4Label">payment.success</div>
+                        </div>
+                        <div class="flow-node" id="flowComplete">
+                            <div class="flow-node-icon">✅</div>
+                            <span class="flow-node-label">Complete</span>
+                        </div>
+                    </div>
+
+                    <!-- Last order tracking -->
+                    <div id="trackingInfo" style="display:none; margin-top:8px; padding:16px 20px; background: var(--bg-secondary); border-radius: var(--radius-sm); border:1px solid var(--border-glass);">
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                            <span style="font-size:12px; font-weight:600; color:var(--text-secondary);">TRACKING ORDER</span>
+                            <span class="mono" id="trackingId" style="font-size:11px; color:var(--text-muted);"></span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="font-size:13px; color:var(--text-primary);" id="trackingUser"></span>
+                            <span style="font-size:12px; color:var(--text-muted);">→</span>
+                            <span style="font-size:13px; color:var(--text-primary);" id="trackingItem"></span>
+                            <span style="flex:1;"></span>
+                            <span class="status-pill pending" id="trackingStatus"><span class="dot"></span> PENDING</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Grid: Orders, Stock, Transactions -->
+        <section class="bottom-grid">
+            <!-- Orders Table -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">📦 Orders</h2>
+                    <span class="card-badge" id="orderCount">0</span>
+                </div>
+                <div class="card-body">
+                    <div id="ordersTableWrap">
+                        <div class="empty-state" id="ordersEmpty">
+                            <div class="icon">📦</div>
+                            <p>No orders yet. Place your first order above!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Table -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">📋 Inventory</h2>
+                    <span class="card-badge" id="stockCount">0</span>
+                </div>
+                <div class="card-body">
+                    <div id="stockTableWrap">
+                        <div class="empty-state" id="stockEmpty">
+                            <div class="icon">📋</div>
+                            <p>Loading stock data...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transactions Table -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">💳 Transactions</h2>
+                    <span class="card-badge" id="txnCount">0</span>
+                </div>
+                <div class="card-body">
+                    <div id="txnTableWrap">
+                        <div class="empty-state" id="txnEmpty">
+                            <div class="icon">💳</div>
+                            <p>No transactions yet.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ─────────────────────────────────────────────
+        // Configuration
+        // ─────────────────────────────────────────────
+        const API = {
+            order: 'http://localhost:8001',
+            inventory: 'http://localhost:8002',
+            payment: 'http://localhost:8003',
+        };
+
+        const PRICES = {
+            Laptop: 82999, Phone: 57999, Headphones: 12499,
+            Tablet: 37499, Monitor: 28999,
+        };
+
+        const MAX_STOCK = { Laptop: 10, Phone: 25, Headphones: 50, Tablet: 15, Monitor: 8 };
+
+        let currentTrackingId = null;
+        let trackingInterval = null;
+
+        // ─────────────────────────────────────────────
+        // Toast Notifications
+        // ─────────────────────────────────────────────
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const icons = { success: '✓', error: '✕', info: 'ℹ' };
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `<span style="font-size:16px;">${icons[type]}</span> ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('toast-exit');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ─────────────────────────────────────────────
+        // Service Health Checks
+        // ─────────────────────────────────────────────
+        async function checkService(url) {
+            try {
+                const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+                return res.ok;
+            } catch { return false; }
+        }
+
+        async function checkAllServices() {
+            const [order, inventory, payment] = await Promise.all([
+                checkService(API.order),
+                checkService(API.inventory),
+                checkService(API.payment),
+            ]);
+
+            setStatus('orderStatus', order);
+            setStatus('inventoryStatus', inventory);
+            setStatus('paymentStatus', payment);
+
+            const allUp = order && inventory && payment;
+            const dot = document.getElementById('beaconDot');
+            const text = document.getElementById('statusText');
+            dot.className = `beacon-dot ${allUp ? '' : 'offline'}`;
+            text.textContent = allUp ? 'All Systems Operational' : 'Degraded';
+        }
+
+        function setStatus(id, online) {
+            const el = document.getElementById(id);
+            el.textContent = online ? 'Online' : 'Offline';
+            el.className = `service-status ${online ? 'online' : 'offline'}`;
+        }
+
+        // ─────────────────────────────────────────────
+        // Data Fetching
+        // ─────────────────────────────────────────────
+        async function fetchOrders() {
+            try {
+                const res = await fetch(`${API.order}/orders`);
+                const data = await res.json();
+                renderOrders(data);
+            } catch { /* silent */ }
+        }
+
+        async function fetchStock() {
+            try {
+                const res = await fetch(`${API.inventory}/stock`);
+                const data = await res.json();
+                renderStock(data);
+            } catch { /* silent */ }
+        }
+
+        async function fetchTransactions() {
+            try {
+                const res = await fetch(`${API.payment}/transactions`);
+                const data = await res.json();
+                renderTransactions(data);
+            } catch { /* silent */ }
+        }
+
+        async function refreshAll() {
+            const btn = document.getElementById('refreshBtn');
+            btn.querySelector('.icon').style.transform = 'rotate(360deg)';
+            setTimeout(() => btn.querySelector('.icon').style.transform = '', 500);
+            await Promise.all([checkAllServices(), fetchOrders(), fetchStock(), fetchTransactions()]);
+        }
+
+        // ─────────────────────────────────────────────
+        // Rendering
+        // ─────────────────────────────────────────────
+        function renderOrders(orders) {
+            const wrap = document.getElementById('ordersTableWrap');
+            document.getElementById('orderCount').textContent = orders.length;
+
+            if (orders.length === 0) {
+                wrap.innerHTML = '<div class="empty-state"><div class="icon">📦</div><p>No orders yet.</p></div>';
+                return;
+            }
+
+            wrap.innerHTML = `
+                <table class="data-table">
+                    <thead><tr>
+                        <th>User</th>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Status</th>
+                    </tr></thead>
+                    <tbody>${orders.map(o => `
+                        <tr class="row-enter">
+                            <td style="font-weight:500; color:var(--text-primary);">${o.user_name}</td>
+                            <td>${o.item_name}</td>
+                            <td class="mono">${o.quantity}</td>
+                            <td><span class="status-pill ${o.status.toLowerCase()}"><span class="dot"></span> ${o.status}</span></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        function renderStock(items) {
+            const wrap = document.getElementById('stockTableWrap');
+            document.getElementById('stockCount').textContent = items.length;
+
+            if (items.length === 0) {
+                wrap.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>No stock data.</p></div>';
+                return;
+            }
+
+            wrap.innerHTML = `
+                <table class="data-table">
+                    <thead><tr>
+                        <th>Item</th>
+                        <th>Stock</th>
+                    </tr></thead>
+                    <tbody>${items.map(s => {
+                        const max = MAX_STOCK[s.item_name] || 50;
+                        const pct = Math.min((s.quantity_available / max) * 100, 100);
+                        const cls = pct < 20 ? 'low' : pct < 50 ? 'medium' : '';
+                        return `
+                        <tr>
+                            <td style="font-weight:500; color:var(--text-primary);">${s.item_name}</td>
+                            <td>
+                                <div class="stock-bar-wrap">
+                                    <div class="stock-bar"><div class="stock-bar-fill ${cls}" style="width:${pct}%"></div></div>
+                                    <span class="stock-qty">${s.quantity_available}</span>
+                                </div>
+                            </td>
+                        </tr>`;
+                    }).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        function renderTransactions(txns) {
+            const wrap = document.getElementById('txnTableWrap');
+            document.getElementById('txnCount').textContent = txns.length;
+
+            if (txns.length === 0) {
+                wrap.innerHTML = '<div class="empty-state"><div class="icon">💳</div><p>No transactions yet.</p></div>';
+                return;
+            }
+
+            wrap.innerHTML = `
+                <table class="data-table">
+                    <thead><tr>
+                        <th>Order</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr></thead>
+                    <tbody>${txns.map(t => `
+                        <tr class="row-enter">
+                            <td class="mono">${t.order_id.substring(0, 8)}…</td>
+                            <td class="mono">₹${parseFloat(t.amount).toLocaleString('en-IN')}</td>
+                            <td><span class="status-pill ${t.status.toLowerCase()}"><span class="dot"></span> ${t.status}</span></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        // ─────────────────────────────────────────────
+        // Event Flow Animation
+        // ─────────────────────────────────────────────
+        function resetFlow() {
+            ['flowClient','flowOrder','flowInventory','flowPayment','flowComplete'].forEach(id => {
+                document.getElementById(id).className = 'flow-node';
+            });
+            ['arrow1','arrow2','arrow3','arrow4'].forEach(id => {
+                document.getElementById(id).className = 'flow-arrow';
+            });
+            ['arrow2Label','arrow3Label','arrow4Label'].forEach(id => {
+                document.getElementById(id).className = 'flow-event-label';
+            });
+            document.getElementById('arrow2Label').textContent = 'order.created';
+            document.getElementById('arrow3Label').textContent = 'inventory.reserved';
+            document.getElementById('arrow4Label').textContent = 'payment.success';
+            document.getElementById('flowComplete').querySelector('.flow-node-icon').textContent = '✅';
+            document.getElementById('flowStatus').textContent = 'IDLE';
+            document.getElementById('flowStatus').style.background = 'var(--accent-purple-glow)';
+            document.getElementById('flowStatus').style.color = 'var(--accent-purple)';
+        }
+
+        function animateFlow(step, isFailed = false) {
+            const flowStatus = document.getElementById('flowStatus');
+
+            if (step >= 1) {
+                document.getElementById('flowClient').className = 'flow-node completed';
+                document.getElementById('arrow1').className = 'flow-arrow completed';
+                flowStatus.textContent = 'PROCESSING';
+                flowStatus.style.background = 'var(--accent-amber-glow)';
+                flowStatus.style.color = 'var(--accent-amber)';
+            }
+            if (step >= 2) {
+                document.getElementById('flowOrder').className = 'flow-node completed';
+                document.getElementById('arrow2').className = 'flow-arrow active';
+                document.getElementById('arrow2Label').className = 'flow-event-label active';
+            }
+            if (step >= 3) {
+                document.getElementById('flowInventory').className = 'flow-node completed';
+                document.getElementById('arrow2').className = 'flow-arrow completed';
+                document.getElementById('arrow2Label').className = 'flow-event-label completed';
+                document.getElementById('arrow3').className = 'flow-arrow active';
+                document.getElementById('arrow3Label').className = 'flow-event-label active';
+            }
+            if (step >= 4 && !isFailed) {
+                document.getElementById('flowPayment').className = 'flow-node completed';
+                document.getElementById('arrow3').className = 'flow-arrow completed';
+                document.getElementById('arrow3Label').className = 'flow-event-label completed';
+                document.getElementById('arrow4').className = 'flow-arrow active';
+                document.getElementById('arrow4Label').className = 'flow-event-label active';
+            }
+            if (step >= 5 && !isFailed) {
+                document.getElementById('flowComplete').className = 'flow-node completed';
+                document.getElementById('arrow4').className = 'flow-arrow completed';
+                document.getElementById('arrow4Label').className = 'flow-event-label completed';
+                flowStatus.textContent = 'COMPLETED';
+                flowStatus.style.background = 'var(--accent-green-glow)';
+                flowStatus.style.color = 'var(--accent-green)';
+            }
+            if (isFailed && step >= 4) {
+                document.getElementById('flowPayment').className = 'flow-node failed';
+                document.getElementById('arrow3').className = 'flow-arrow completed';
+                document.getElementById('arrow3Label').className = 'flow-event-label completed';
+                document.getElementById('arrow4Label').textContent = 'payment.failed';
+                document.getElementById('arrow4Label').className = 'flow-event-label';
+                document.getElementById('arrow4Label').style.color = 'var(--accent-red)';
+                document.getElementById('flowComplete').querySelector('.flow-node-icon').textContent = '❌';
+                document.getElementById('flowComplete').className = 'flow-node failed';
+                flowStatus.textContent = 'SAGA ROLLBACK';
+                flowStatus.style.background = 'var(--accent-red-glow)';
+                flowStatus.style.color = 'var(--accent-red)';
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // Order Submission & Tracking
+        // ─────────────────────────────────────────────
+        async function submitOrder(e) {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const userName = document.getElementById('userName').value.trim();
+            const itemName = document.getElementById('itemName').value;
+            const quantity = parseInt(document.getElementById('quantity').value);
+
+            if (!userName || !itemName) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Processing...';
+
+            resetFlow();
+            animateFlow(1);
+
+            try {
+                const res = await fetch(`${API.order}/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_name: userName, item_name: itemName, quantity }),
+                });
+
+                if (!res.ok) throw new Error('Failed to place order');
+                const data = await res.json();
+
+                showToast(`Order placed! ID: ${data.order_id.substring(0, 8)}…`, 'success');
+
+                // Show tracking
+                const trackingEl = document.getElementById('trackingInfo');
+                trackingEl.style.display = 'block';
+                document.getElementById('trackingId').textContent = data.order_id.substring(0, 8) + '…';
+                document.getElementById('trackingUser').textContent = userName;
+                document.getElementById('trackingItem').textContent = `${itemName} ×${quantity}`;
+                updateTrackingStatus('PENDING');
+
+                currentTrackingId = data.order_id;
+                animateFlow(2);
+
+                // Poll for status updates
+                let pollCount = 0;
+                const isBob = userName.toLowerCase() === 'bob';
+
+                if (trackingInterval) clearInterval(trackingInterval);
+                trackingInterval = setInterval(async () => {
+                    pollCount++;
+                    try {
+                        const orderRes = await fetch(`${API.order}/orders/${currentTrackingId}`);
+                        const order = await orderRes.json();
+
+                        if (pollCount === 1) animateFlow(3, false);
+
+                        if (order.status === 'COMPLETED') {
+                            clearInterval(trackingInterval);
+                            animateFlow(4, false);
+                            setTimeout(() => animateFlow(5, false), 400);
+                            updateTrackingStatus('COMPLETED');
+                            showToast(`Order completed! ${itemName} is on its way.`, 'success');
+                            await refreshData();
+                        } else if (order.status === 'FAILED') {
+                            clearInterval(trackingInterval);
+                            animateFlow(4, true);
+                            updateTrackingStatus('FAILED');
+                            if (isBob) {
+                                showToast(`Saga triggered! Bob's payment declined — stock restored.`, 'error');
+                            } else {
+                                showToast(`Order failed. Check inventory or payment status.`, 'error');
+                            }
+                            await refreshData();
+                        }
+                    } catch { /* keep polling */ }
+
+                    if (pollCount > 15) {
+                        clearInterval(trackingInterval);
+                        showToast('Order tracking timed out. Check orders table.', 'info');
+                        await refreshData();
+                    }
+                }, 1000);
+
+            } catch (err) {
+                showToast(`Error: ${err.message}`, 'error');
+                resetFlow();
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Place Order →';
+            }
+        }
+
+        function updateTrackingStatus(status) {
+            const el = document.getElementById('trackingStatus');
+            el.className = `status-pill ${status.toLowerCase()}`;
+            el.innerHTML = `<span class="dot"></span> ${status}`;
+        }
+
+        async function refreshData() {
+            await Promise.all([fetchOrders(), fetchStock(), fetchTransactions()]);
+        }
+
+        // ─────────────────────────────────────────────
+        // Init
+        // ─────────────────────────────────────────────
+        async function init() {
+            await checkAllServices();
+            await refreshData();
+            // Auto-refresh every 10 seconds
+            setInterval(checkAllServices, 10000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

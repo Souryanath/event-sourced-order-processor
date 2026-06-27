@@ -1,0 +1,98 @@
+services:
+  # ─────────────────────────────────────────────
+  # Message Broker
+  # ─────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: order-processor-rabbitmq
+    ports:
+      - "5672:5672"    # AMQP protocol
+      - "15672:15672"  # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - order-network
+
+  # ─────────────────────────────────────────────
+  # Order Service Database
+  # ─────────────────────────────────────────────
+  order-db:
+    image: postgres:16-alpine
+    container_name: order-processor-order-db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_ORDER_DB}
+      POSTGRES_USER: ${POSTGRES_ORDER_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ORDER_PASSWORD}
+    volumes:
+      - order_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_user -d order_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - order-network
+
+  # ─────────────────────────────────────────────
+  # Inventory Service Database
+  # ─────────────────────────────────────────────
+  inventory-db:
+    image: postgres:16-alpine
+    container_name: order-processor-inventory-db
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_INVENTORY_DB}
+      POSTGRES_USER: ${POSTGRES_INVENTORY_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_INVENTORY_PASSWORD}
+    volumes:
+      - inventory_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory_user -d inventory_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - order-network
+
+  # ─────────────────────────────────────────────
+  # Payment Service Database
+  # ─────────────────────────────────────────────
+  payment-db:
+    image: postgres:16-alpine
+    container_name: order-processor-payment-db
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_PAYMENT_DB}
+      POSTGRES_USER: ${POSTGRES_PAYMENT_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PAYMENT_PASSWORD}
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_user -d payment_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - order-network
+
+volumes:
+  rabbitmq_data:
+  order_db_data:
+  inventory_db_data:
+  payment_db_data:
+
+networks:
+  order-network:
+    driver: bridge
